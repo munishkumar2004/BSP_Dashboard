@@ -230,3 +230,6 @@ xgboost==3.2.0
 xhtml2pdf==0.2.22
 yarl==1.25.1
 zopfli==0.4.3
+
+# AI Security & Detection dependencies
+detectzoo==0.1.4
