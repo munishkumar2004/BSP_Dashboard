@@ -1,0 +1,15 @@
+--extra-index-url https://download.pytorch.org/whl/cpu
+
+torch
+torchvision
+torchaudio
+transformers
+timm
+ultralytics
+openai-whisper
+detectzoo==0.1.4
+nsfw_image_detector==0.1.2
+
+# Loose pins — NumPy 2.x allowed (required by latest torch/transformers/timm)
+numpy>=1.24
+Pillow>=10
