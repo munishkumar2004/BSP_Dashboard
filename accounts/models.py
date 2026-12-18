@@ -1,3 +1,4 @@
-from django.db import models
+"""Accounts app models.
 
-# Create your models here.
+Currently uses Django's built-in User model. No custom models are defined.
+"""

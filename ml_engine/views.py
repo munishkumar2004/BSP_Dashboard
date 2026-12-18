@@ -1,3 +1,5 @@
-from django.shortcuts import render
+"""ML Engine views module.
 
-# Create your views here.
+Training is triggered from ``core.views.train_model_view``.
+This module is reserved for future dedicated ML endpoints.
+"""

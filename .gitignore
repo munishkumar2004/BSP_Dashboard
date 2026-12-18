@@ -7,3 +7,7 @@ db.sqlite3
 .DS_Store
 staticfiles/
 .vscode/
+*.pt
+*.onnx
+yolov8*.pt
+logs/

@@ -1,3 +1,4 @@
-from django.db import models
+"""ML Engine app models.
 
-# Create your models here.
+Trained model metadata is stored in ``core.models.MLModel``.
+"""

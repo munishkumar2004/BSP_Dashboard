@@ -1,7 +1,8 @@
 import os
+
 from celery import Celery
 
-# 🟢 macOS Fix: PyTorch/Ultralytics ke fork crash ko rokne ke liye
+# macOS Fix: PyTorch/Ultralytics fork crash prevention
 for var in (
     "OPENBLAS_NUM_THREADS",
     "OMP_NUM_THREADS",
@@ -11,10 +12,10 @@ for var in (
 ):
     os.environ.setdefault(var, "1")
 
-# OpenMP runtime conflict (libomp) ko ignore karo
+# OpenMP runtime conflict (libomp) ignore
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "TRUE")
 
-# Objective-C fork safety abort ko band karo
+# Objective-C fork safety abort disable
 os.environ.setdefault("OBJC_DISABLE_INITIALIZE_FORK_SAFETY", "YES")
 
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'dashboard_project.settings')
@@ -22,6 +23,7 @@ os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'dashboard_project.settings')
 app = Celery('dashboard_project')
 app.config_from_object('django.conf:settings', namespace='CELERY')
 app.autodiscover_tasks()
+
 
 @app.task(bind=True, ignore_result=True)
 def debug_task(self):
