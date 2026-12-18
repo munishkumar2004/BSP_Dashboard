@@ -52,6 +52,8 @@ def login_view(request):
     if request.user.is_authenticated:
         return redirect('dashboard')
 
+    next_url = request.POST.get('next') or request.GET.get('next') or ''
+
     if request.method == 'POST':
         form = AuthenticationForm(request, data=request.POST)
         if form.is_valid():
@@ -73,7 +75,11 @@ def login_view(request):
     else:
         form = AuthenticationForm(request)
 
-    return render(request, 'accounts/login.html', {'form': form})
+    return render(
+        request,
+        'accounts/login.html',
+        {'form': form, 'next': next_url},
+    )
 
 
 def logout_view(request):

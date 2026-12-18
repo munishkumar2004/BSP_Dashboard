@@ -11,22 +11,22 @@ from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
 from django.core.files.base import ContentFile
 from django.core.mail import EmailMessage
-from django.db import close_old_connections
+from django.db import close_old_connections, connection
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import content_disposition_header
 from django.utils.text import get_valid_filename
 
-from .models import Dataset, ImageDataset, AudioDataset, VideoDataset
-from analytics.analyzer import DataAnalyzer
+from .models import AudioDataset, Dataset, ImageDataset, VideoDataset
 from analytics.ai_summary import generate_ai_summary
-from analytics.pdf import generate_pdf
+from analytics.analyzer import DataAnalyzer
+from analytics.audio_analyzer import AudioAnalyzer
 from analytics.cleaner import DataCleaner
 from analytics.image_analyzer import ImageAnalyzer
-from analytics.audio_analyzer import AudioAnalyzer
-from analytics.video_analyzer import VideoAnalyzer
+from analytics.pdf import generate_pdf
 from analytics.security_checker import SecurityChecker
+from analytics.video_analyzer import VideoAnalyzer
 from ml_engine.trainer import ModelTrainer
 
 logger = logging.getLogger(__name__)
@@ -89,7 +89,10 @@ def _safe_pdf_filename(dataset_name):
 # ============================================================
 
 def process_media_task(media_type, instance, analyzer_class, file_path):
-    close_old_connections()
+    skip_close = getattr(settings, 'TESTING', False) or connection.in_atomic_block
+    if not skip_close:
+        close_old_connections()
+
     try:
         # Step 1: Security Check (fail-closed if checker itself crashes)
         is_safe, reason = True, "Safe"
@@ -157,7 +160,8 @@ def process_media_task(media_type, instance, analyzer_class, file_path):
             timeout=MEDIA_STATUS_TIMEOUT,
         )
     finally:
-        close_old_connections()
+        if not skip_close:
+            close_old_connections()
 
 
 # ============================================================
@@ -196,7 +200,6 @@ def dashboard_view(request, dataset_id=None):
         context['text_analysis'] = analyzer.get_text_analysis()
         context['spotify_chart'] = analyzer.get_popularity_vs_danceability_chart()
 
-        # Cache AI summary in production; skip cache during tests
         use_cache = not getattr(settings, 'TESTING', False)
         cache_key = f'ai_summary_dataset_{latest_dataset.id}'
         ai_summary = cache.get(cache_key) if use_cache else None

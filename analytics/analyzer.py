@@ -7,6 +7,24 @@ import plotly.io as pio
 
 logger = logging.getLogger(__name__)
 
+# Pandas 2.0+ supports format="mixed"; older versions do not.
+try:
+    _PANDAS_MAJOR = int(pd.__version__.split('.')[0])
+except Exception:
+    _PANDAS_MAJOR = 1
+PANDAS_GE_20 = _PANDAS_MAJOR >= 2
+
+
+def _to_datetime(series, errors="raise"):
+    """Version-safe pd.to_datetime wrapper without UserWarning clutter."""
+    kwargs = {"errors": errors}
+    if PANDAS_GE_20:
+        kwargs["format"] = "mixed"
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", UserWarning)
+        return pd.to_datetime(series, **kwargs)
+
+
 # 🟢 Common layout settings for all charts (Dark Theme & Transparent Background)
 CHART_LAYOUT = dict(
     template="plotly_dark",
@@ -16,7 +34,7 @@ CHART_LAYOUT = dict(
 )
 
 # Common Plotly HTML options:
-# - include_plotlyjs="cdn" => har chart me 3MB inline JS embed nahi hoga
+# - include_plotlyjs="cdn" => avoids embedding 3MB inline JS in every chart
 PLOTLY_HTML_OPTIONS = dict(
     full_html=False,
     include_plotlyjs="cdn",
@@ -31,7 +49,7 @@ class DataAnalyzer:
             try:
                 self.df = pd.read_csv(file_path, on_bad_lines='skip')
             except UnicodeDecodeError:
-                # Fallback for non-UTF8 CSVs (common on Windows/Excel exports)
+                # Fallback for non-UTF8 CSVs
                 self.df = pd.read_csv(
                     file_path,
                     on_bad_lines='skip',
@@ -51,9 +69,7 @@ class DataAnalyzer:
         if sample.empty:
             return False
         try:
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore", UserWarning)
-                pd.to_datetime(sample, format="mixed", errors="raise")
+            _to_datetime(sample, errors="raise")
             return True
         except (ValueError, TypeError, OverflowError):
             return False
@@ -80,7 +96,9 @@ class DataAnalyzer:
         # For PDF: first 6 columns and 10 rows
         df_pdf = self.df.iloc[:10, :6].copy()
         df_pdf.index = df_pdf.index + 1
-        return df_pdf.to_html(classes='pdf-table', border=1, justify='left')
+        return df_pdf.to_html(
+            classes='pdf-table', border=1, justify='left'
+        )
 
     def get_columns(self):
         return list(self.df.columns)
@@ -104,7 +122,10 @@ class DataAnalyzer:
     def get_time_series_chart(self):
         date_cols = [
             col for col in self.df.columns
-            if self.df[col].dtype == 'object' and self._is_datetime_column(self.df[col])
+            if (
+                self.df[col].dtype == 'object'
+                or pd.api.types.is_string_dtype(self.df[col])
+            ) and self._is_datetime_column(self.df[col])
         ]
 
         if not date_cols:
@@ -118,15 +139,15 @@ class DataAnalyzer:
 
         try:
             df_copy = self.df.copy()
-            with warnings.catch_warnings():
-                warnings.simplefilter("ignore", UserWarning)
-                df_copy[date_col] = pd.to_datetime(
-                    df_copy[date_col],
-                    format="mixed",
-                    errors="coerce",
-                )
+            df_copy[date_col] = _to_datetime(
+                df_copy[date_col],
+                errors="coerce",
+            )
             df_copy = df_copy.dropna(subset=[date_col])
             df_copy = df_copy.sort_values(date_col)
+
+            if df_copy.empty:
+                return None
 
             fig = px.line(
                 df_copy,
@@ -162,7 +183,11 @@ class DataAnalyzer:
     def get_data_quality(self):
         total_cells = self.df.shape[0] * self.df.shape[1]
         missing_cells = int(self.df.isnull().sum().sum())
-        missing_pct = round((missing_cells / total_cells) * 100, 2) if total_cells > 0 else 0
+        missing_pct = (
+            round((missing_cells / total_cells) * 100, 2)
+            if total_cells > 0
+            else 0
+        )
 
         return {
             'total_rows': len(self.df),
@@ -230,12 +255,18 @@ class DataAnalyzer:
                     df_sample,
                     x='danceability',
                     y='popularity',
-                    color='track_genre' if 'track_genre' in df_sample.columns else None,
+                    color=(
+                        'track_genre'
+                        if 'track_genre' in df_sample.columns
+                        else None
+                    ),
                     title='Popularity vs Danceability (Sample of 2000 tracks)'
                 )
                 fig.update_layout(**CHART_LAYOUT)
                 return pio.to_html(fig, **PLOTLY_HTML_OPTIONS)
             except Exception:
-                logger.exception("Failed to build audio popularity/danceability chart")
+                logger.exception(
+                    "Failed to build audio popularity/danceability chart"
+                )
                 return None
         return None
